@@ -1,11 +1,11 @@
 import path from 'path';
-import axios from 'axios';
 import * as t from 'io-ts';
 import cliProgress from 'cli-progress';
 import fs, { promises as fsPromises } from 'fs';
 import { greenBright, yellow, red, bold } from 'colorette';
 import { paths, downloadConfig as config } from './config';
 import { makeConcurrentHttpsReqs } from './utils/makeConcurrentHttpsReqs';
+import { getWithRetry, describeError } from './utils/getWithRetry';
 
 // Texts are downloaded to a temp dir first, so an interrupted run doesn't leave a partial `raw` dir behind:
 const outputRawPath = `${paths.raw}.tmp`;
@@ -23,6 +23,8 @@ const progBar = new cliProgress.SingleBar(
 	cliProgress.Presets.shades_classic
 );
 
+const retryOptions = { retries: config.reqRetries, retryDelayMs: config.reqRetryDelayMs };
+
 const TextsDataCodec = t.array(
 	t.type({
 		slug: t.string,
@@ -35,7 +37,7 @@ const TextDetailCodec = t.type({
 	txt: t.string, // check if `txt` exists and is a string
 });
 
-(async () => {
+const main = async () => {
 	console.clear();
 	const startTime = performance.now();
 
@@ -48,9 +50,9 @@ const TextDetailCodec = t.type({
 		console.log(bold(greenBright('@ Getting text slugs')));
 
 		// Get texts data:
-		const { data: textsData } = await axios.get(
+		const { data: textsData } = await getWithRetry(
 			`${config.apiBaseUrl}/authors/${config.textsAuthor}/books/`,
-			{ timeout: 5000 }
+			{ timeout: 5000, ...retryOptions }
 		);
 
 		// Check response format:
@@ -84,7 +86,8 @@ const TextDetailCodec = t.type({
 			(amount) => {
 				progBar.increment(amount);
 			},
-			(slug) => `${config.apiBaseUrl}/books/${slug}/`
+			(slug) => `${config.apiBaseUrl}/books/${slug}/`,
+			retryOptions
 		);
 
 		console.log(bold(greenBright('\n@ Downloading and writing texts.')));
@@ -108,7 +111,9 @@ const TextDetailCodec = t.type({
 				},
 				(amount) => {
 					progBar.increment(amount);
-				}
+				},
+				undefined,
+				retryOptions
 			)
 		);
 
@@ -120,4 +125,15 @@ const TextDetailCodec = t.type({
 
 	// Print execution time:
 	console.log(yellow(`\n@ Done in: ${bold(red((performance.now() - startTime).toFixed(2)))} ms!`));
-})();
+};
+
+main().catch((err) => {
+	progBar.stop();
+	console.error(red(bold(`\n@ Download failed: ${describeError(err)}`)));
+	console.error(
+		red(
+			'  The site may be down or your connection may be off. Run `npm run download` to try again.'
+		)
+	);
+	process.exitCode = 1;
+});

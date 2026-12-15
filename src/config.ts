@@ -13,6 +13,9 @@ export const downloadConfig = {
 	textsLang: 'pol',
 	textsAuthor: 'adam-mickiewicz',
 	reqConcurrency: 10,
+	// Failed requests (timeouts, network errors, 5xx, 429) are retried after 1s, 2s, 4s, ...:
+	reqRetries: 3,
+	reqRetryDelayMs: 1000,
 	apiBaseUrl: 'https://wolnelektury.pl/api',
 };
 
