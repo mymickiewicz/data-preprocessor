@@ -7,7 +7,8 @@ import { greenBright, yellow, red, bold } from 'colorette';
 import { paths, downloadConfig as config } from './config';
 import { makeConcurrentHttpsReqs } from './utils/makeConcurrentHttpsReqs';
 
-const outputRawPath = paths.raw;
+// Texts are downloaded to a temp dir first, so an interrupted run doesn't leave a partial `raw` dir behind:
+const outputRawPath = `${paths.raw}.tmp`;
 const progBar = new cliProgress.SingleBar(
 	{
 		fps: 30,
@@ -39,8 +40,9 @@ const TextDetailCodec = t.type({
 	const startTime = performance.now();
 
 	// Check if `/output/raw` folders don't exist:
-	if (!fs.existsSync(outputRawPath)) {
-		// Create them:
+	if (!fs.existsSync(paths.raw)) {
+		// Create them (removing leftovers of an interrupted run):
+		fs.rmSync(outputRawPath, { recursive: true, force: true });
 		fs.mkdirSync(outputRawPath, { recursive: true });
 
 		console.log(bold(greenBright('@ Getting text slugs')));
@@ -109,6 +111,11 @@ const TextDetailCodec = t.type({
 				}
 			)
 		);
+
+		// All texts downloaded, mark the download as complete:
+		fs.renameSync(outputRawPath, paths.raw);
+	} else {
+		console.log(yellow(`@ Texts already downloaded to '${paths.raw}', skipping.`));
 	}
 
 	// Print execution time:
