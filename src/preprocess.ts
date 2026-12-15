@@ -46,8 +46,28 @@ const processText = (raw: string): string =>
 		normalizeChars(stripMarkup(stripWolnelekturyMeta(raw.replace(/\r\n/g, '\n'))))
 	);
 
+/** Split a work into parts if it has a splitter configured. */
+const splitWork = (work: Work): Work[] => {
+	const splitter = config.workSplitters[work.name];
+	if (!splitter) return [work];
+
+	return work.text
+		.split(splitter)
+		.map((part) => part.trim())
+		.filter((part) => part.length > 0)
+		.map((text, i) => ({ name: `${work.name}-${String(i + 1).padStart(2, '0')}`, text }));
+};
+
 const writeTxt = (filePath: string, works: Work[]) =>
 	fs.writeFileSync(filePath, works.map((w) => w.text).join(config.workSeparator) + '\n');
+
+const writeJsonl = (filePath: string, works: Work[]) =>
+	fs.writeFileSync(
+		filePath,
+		works.map((w) => JSON.stringify({ work: w.name, text: w.text })).join('\n') + '\n'
+	);
+
+const countChars = (works: Work[]) => works.reduce((sum, w) => sum + [...w.text].length, 0);
 
 const main = () => {
 	const startTime = performance.now();
@@ -57,8 +77,10 @@ const main = () => {
 	}
 
 	// Clean up after last run:
-	fs.rmSync(paths.processed, { recursive: true, force: true });
-	fs.mkdirSync(paths.processed, { recursive: true });
+	for (const dir of [paths.processed, paths.dataset]) {
+		fs.rmSync(dir, { recursive: true, force: true });
+		fs.mkdirSync(dir, { recursive: true });
+	}
 
 	console.log(bold(greenBright('@ Processing texts')));
 
@@ -86,7 +108,7 @@ const main = () => {
 		}
 		seenHashes.set(hash, name);
 
-		works.push({ name, text });
+		works.push(...splitWork({ name, text }));
 	}
 
 	// Write processed works:
@@ -94,7 +116,21 @@ const main = () => {
 		fs.writeFileSync(path.join(paths.processed, `${work.name}.txt`), work.text + '\n');
 	}
 
+	// Train / validation split:
+	const missing = config.validationWorks.filter((name) => !works.some((w) => w.name === name));
+	if (missing.length > 0) {
+		throw new Error(`Validation works not found: ${missing.join(', ')}`);
+	}
+
+	const isValidation = (w: Work) => config.validationWorks.includes(w.name);
+	const train = works.filter((w) => !isValidation(w));
+	const val = works.filter(isValidation);
+
 	writeTxt(path.join(paths.output, 'mymickiewicz.txt'), works);
+	writeTxt(path.join(paths.dataset, 'train.txt'), train);
+	writeTxt(path.join(paths.dataset, 'val.txt'), val);
+	writeJsonl(path.join(paths.dataset, 'train.jsonl'), train);
+	writeJsonl(path.join(paths.dataset, 'val.jsonl'), val);
 
 	// Report characters the replacements didn't cover:
 	const unexpectedChars = new Map<string, string[]>();
@@ -108,9 +144,15 @@ const main = () => {
 		console.log(yellow(`  Unexpected char '${char}' in: ${workNames.join(', ')}`));
 	}
 
-	const chars = works.reduce((sum, w) => sum + [...w.text].length, 0);
+	const trainChars = countChars(train);
+	const valChars = countChars(val);
+	const valPercent = ((valChars / (trainChars + valChars)) * 100).toFixed(1);
 	const charset = new Set(works.flatMap((w) => [...w.text]));
-	console.log(`  Works: ${bold(String(works.length))}, chars: ${bold(String(chars))}`);
+
+	console.log(
+		`  Works: ${bold(String(works.length))} (train: ${train.length}, val: ${val.length})`
+	);
+	console.log(`  Chars: ${bold(String(trainChars + valChars))} (val: ${valPercent}%)`);
 	console.log(`  Unique chars: ${bold(String(charset.size))}`);
 	console.log(yellow(`\n@ Done in: ${bold((performance.now() - startTime).toFixed(2))} ms!`));
 };

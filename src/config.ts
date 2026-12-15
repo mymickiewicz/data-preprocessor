@@ -6,6 +6,7 @@ export const paths = {
 	output: outputPath,
 	raw: path.join(outputPath, 'raw'),
 	processed: path.join(outputPath, 'processed'),
+	dataset: path.join(outputPath, 'dataset'),
 };
 
 export const downloadConfig = {
@@ -48,5 +49,22 @@ export const preprocessConfig = {
 	excludeWorks: [
 		// Different edition of the same poem as `mickiewicz-kochanek-duchow`:
 		'liryki-lozanskie-zal-rozrzutnika',
+	],
+	// Long works split into parts, each treated as a separate work (e.g. `pan-tadeusz-12`).
+	// The regex must match (zero-width) at the start of each part:
+	workSplitters: {
+		'pan-tadeusz': /^(?=(?:Księga \S+|Epilog)$)/m,
+	} as Record<string, RegExp>,
+	// Whole works held out for validation (~10% of the corpus). Holding out whole works instead of
+	// random chunks keeps the validation loss honest: the model can't just memorize neighbouring lines.
+	validationWorks: [
+		'pan-tadeusz-12',
+		'grazyna',
+		'dziady-dziadow-czesci-iii-ustep-petersburg',
+		'ballady-i-romanse-switez',
+		'ballady-i-romanse-rybka',
+		'sonety-krymskie-stepy-akermanskie',
+		'sonety-krymskie-burza',
+		'sonety-odeskie-dobranoc',
 	],
 };
