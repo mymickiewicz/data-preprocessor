@@ -20,6 +20,8 @@ export const downloadConfig = {
 };
 
 export const preprocessConfig = {
+	// Author credited in `output/ATTRIBUTION.md`:
+	authorName: 'Adam Mickiewicz',
 	// Keep the leading spaces wolnelektury uses to mark stanza / paragraph starts:
 	keepIndentation: false,
 	// Put between works in the concatenated `.txt` outputs, so a model can learn where a work ends:
