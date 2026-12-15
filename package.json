@@ -2,11 +2,13 @@
 	"name": "data-preprocessor",
 	"version": "0.0.0",
 	"description": "A data preprocessing tool for `MyMickiewicz`.",
-	"main": "index.js",
+	"main": "dist/download.js",
 	"scripts": {
-		"start": "npm run build && node ./dist/index.js",
+		"start": "npm run build && node ./dist/download.js && node ./dist/preprocess.js",
+		"download": "npm run build && node ./dist/download.js",
+		"preprocess": "npm run build && node ./dist/preprocess.js",
 		"build": "rimraf ./dist && tsc",
-		"dev": "nodemon --on-change-only --watch ./src --ext ts ./src/index.ts",
+		"dev": "nodemon --on-change-only --watch ./src --ext ts ./src/preprocess.ts",
 		"prettier": "prettier --write ."
 	},
 	"keywords": [
