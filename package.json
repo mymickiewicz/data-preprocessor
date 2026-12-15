@@ -1,6 +1,6 @@
 {
 	"name": "data-preprocessor",
-	"version": "0.0.0",
+	"version": "1.0.0",
 	"description": "A data preprocessing tool for `MyMickiewicz`.",
 	"main": "dist/download.js",
 	"scripts": {
