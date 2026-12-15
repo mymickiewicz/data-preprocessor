@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { getWithRetry } from './getWithRetry';
 
 /**
  * Perform multiple concurrent HTTPS requests and optionally process them.
@@ -11,6 +11,7 @@ import axios from 'axios';
  * @param {(accumulator: any[], currentAxiosResponseObj: any) => any[]} [processData] - Reduce function for processsing the responses.
  * @param {(amount: number)} [updateProgress] - Function for tracking progress of requests externally (in a progress bar, value, etc.)
  * @param {(url: string) => string} [formatUrl] - Function for formatting the `urls` strings before performing requests.
+ * @param {{ retries: number, retryDelayMs: number }} [retryOptions] - How many times (and after how long) to retry failed requests (see `getWithRetry`).
  * @returns {Promise<any[]>} Results of the HTTPS requests / output of the `processData` function.
  *
  * @example
@@ -65,7 +66,8 @@ export const makeConcurrentHttpsReqs = async (
 	concurrency: number,
 	processData?: (accumulator: any[], currentAxiosResponseObj: any) => any[],
 	updateProgress?: (amount: number) => void,
-	formatUrl?: (url: string) => string
+	formatUrl?: (url: string) => string,
+	retryOptions: { retries: number; retryDelayMs: number } = { retries: 0, retryDelayMs: 0 }
 ): Promise<any[]> => {
 	let final: any[] = [];
 	let reqResults: any[] = [];
@@ -78,7 +80,9 @@ export const makeConcurrentHttpsReqs = async (
 		// Perform requests on batch, concurrently:
 		reqResults.push(
 			...(await Promise.all(
-				urlBatch.map((url) => axios.get(formatUrl ? formatUrl(url) : url, { timeout: 10000 }))
+				urlBatch.map((url) =>
+					getWithRetry(formatUrl ? formatUrl(url) : url, { timeout: 10000, ...retryOptions })
+				)
 			))
 		);
 
