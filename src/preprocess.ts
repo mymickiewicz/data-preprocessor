@@ -3,6 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { greenBright, yellow, bold } from 'colorette';
 import { paths, preprocessConfig as config } from './config';
+import { readSource, writeAttribution, Source } from './attribution';
 
 type Work = { name: string; text: string };
 
@@ -92,12 +93,14 @@ const main = () => {
 
 	const seenHashes = new Map<string, string>();
 	const works: Work[] = [];
+	const sources: Source[] = [];
 
 	for (const fileName of fileNames) {
 		const name = path.basename(fileName, '.txt');
 		if (config.excludeWorks.includes(name)) continue;
 
-		const text = processText(fs.readFileSync(path.join(paths.raw, fileName), 'utf8'));
+		const raw = fs.readFileSync(path.join(paths.raw, fileName), 'utf8');
+		const text = processText(raw);
 
 		// wolnelektury has listed some works twice under different slugs; keep only the first copy:
 		const hash = crypto.createHash('sha1').update(text).digest('hex');
@@ -109,6 +112,7 @@ const main = () => {
 		seenHashes.set(hash, name);
 
 		works.push(...splitWork({ name, text }));
+		sources.push(readSource(name, raw));
 	}
 
 	// Write processed works:
@@ -131,6 +135,7 @@ const main = () => {
 	writeTxt(path.join(paths.dataset, 'val.txt'), val);
 	writeJsonl(path.join(paths.dataset, 'train.jsonl'), train);
 	writeJsonl(path.join(paths.dataset, 'val.jsonl'), val);
+	writeAttribution(path.join(paths.output, 'ATTRIBUTION.md'), config.authorName, sources);
 
 	// Report characters the replacements didn't cover:
 	const unexpectedChars = new Map<string, string[]>();

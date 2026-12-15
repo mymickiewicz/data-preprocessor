@@ -6,9 +6,17 @@ A data preprocessing tool for `MyMickiewicz`: downloads the works of Adam Mickie
 
 ## Data source
 
-- <https://wolnelektury.pl/katalog/autor/adam-mickiewicz/>
+[![Wolne Lektury](https://wolnelektury.pl/static/2022/images/logo.svg)](https://wolnelektury.pl)
 
-The texts are in the public domain. They come from the editions of [Wolne Lektury](https://wolnelektury.pl) (Fundacja Wolne Lektury), so please credit them when you use the data, and see their [terms of use](https://wolnelektury.pl/info/zasady-wykorzystania/). The code is licensed under [GPL-3.0](LICENSE).
+**Książka pochodzi z serwisu [Wolne Lektury](https://wolnelektury.pl).** (The books come from the Wolne Lektury service.)
+
+- Author: Adam Mickiewicz (<https://wolnelektury.pl/katalog/autor/adam-mickiewicz/>)
+- License: the texts are in the **public domain**; Wolne Lektury's additional materials (footnotes, literary motifs) are not used
+- Titles and links to every work's page: `ATTRIBUTION.md`, generated with the data and attached to every release
+
+When you share the data, keep `ATTRIBUTION.md` with it, as Wolne Lektury's [terms of use](https://wolnelektury.pl/info/zasady-wykorzystania/) ask.
+
+The code is licensed under [GPL-3.0](LICENSE).
 
 ## Usage
 
@@ -34,6 +42,7 @@ All settings live in [`src/config.ts`](src/config.ts).
    - skips duplicate works and excluded ones (`excludeWorks`)
    - splits long works into parts (`workSplitters`, e.g. Pan Tadeusz into its books)
    - holds out whole works for validation (`validationWorks`, ~10% of the corpus): whole works rather than random chunks, so the model can't score well by memorizing neighbouring lines
+   - writes `ATTRIBUTION.md` with the credits Wolne Lektury's terms of use require
 
 ## Outputs
 
@@ -44,6 +53,7 @@ All settings live in [`src/config.ts`](src/config.ts).
 | `output/mymickiewicz.txt`          | All works, separated by `<\|endoftext\|>`                          |
 | `output/dataset/{train,val}.txt`   | Train / validation split (whole works held out), for nanoGPT & co. |
 | `output/dataset/{train,val}.jsonl` | Same split as `{"work", "text"}` lines, for Hugging Face           |
+| `output/ATTRIBUTION.md`            | Credits: title, Wolne Lektury page and license of every work, list of modifications |
 
 ### Caching and editing
 
