@@ -18,6 +18,16 @@ const stripMarkup = (text: string): string =>
 		.replace(/\*/g, '') // *emphasis*
 		.replace(/[[\]]/g, ''); // [editorial insertions], e.g. `wiar[ą]`
 
+/** Replace rare characters (see `config.charReplacements`). */
+const normalizeChars = (text: string): string =>
+	config.charReplacements.reduce(
+		(acc, [pattern, replacement]) =>
+			typeof pattern === 'string'
+				? acc.replaceAll(pattern, replacement)
+				: acc.replace(pattern, replacement),
+		text
+	);
+
 /** Normalize whitespace while keeping verse lines and stanza breaks intact. */
 const normalizeWhitespace = (text: string): string => {
 	let lines = text.split('\n').map((line) => line.trimEnd());
@@ -32,7 +42,9 @@ const normalizeWhitespace = (text: string): string => {
 };
 
 const processText = (raw: string): string =>
-	normalizeWhitespace(stripMarkup(stripWolnelekturyMeta(raw.replace(/\r\n/g, '\n'))));
+	normalizeWhitespace(
+		normalizeChars(stripMarkup(stripWolnelekturyMeta(raw.replace(/\r\n/g, '\n'))))
+	);
 
 const writeTxt = (filePath: string, works: Work[]) =>
 	fs.writeFileSync(filePath, works.map((w) => w.text).join(config.workSeparator) + '\n');
@@ -84,8 +96,22 @@ const main = () => {
 
 	writeTxt(path.join(paths.output, 'mymickiewicz.txt'), works);
 
+	// Report characters the replacements didn't cover:
+	const unexpectedChars = new Map<string, string[]>();
+	for (const work of works) {
+		for (const char of new Set(work.text)) {
+			if (config.allowedChars.test(char)) continue;
+			unexpectedChars.set(char, [...(unexpectedChars.get(char) ?? []), work.name]);
+		}
+	}
+	for (const [char, workNames] of unexpectedChars) {
+		console.log(yellow(`  Unexpected char '${char}' in: ${workNames.join(', ')}`));
+	}
+
 	const chars = works.reduce((sum, w) => sum + [...w.text].length, 0);
+	const charset = new Set(works.flatMap((w) => [...w.text]));
 	console.log(`  Works: ${bold(String(works.length))}, chars: ${bold(String(chars))}`);
+	console.log(`  Unique chars: ${bold(String(charset.size))}`);
 	console.log(yellow(`\n@ Done in: ${bold((performance.now() - startTime).toFixed(2))} ms!`));
 };
 
